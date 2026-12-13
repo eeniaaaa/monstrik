@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Quiz de Cuisine Française</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    color: #e8ecff;
+    background: #05060f;
+  }
+
+  #bg-video {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: 0;
+  }
+
+  .vignette {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse at 70% 50%, transparent 40%, rgba(0,0,0,0.35) 100%),
+      linear-gradient(180deg, rgba(5,6,15,0.35) 0%, rgba(5,6,15,0.1) 40%, rgba(5,6,15,0.55) 100%);
+  }
+
+  .header {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 18px 28px;
+    z-index: 10;
+    gap: 16px;
+  }
+
+  .title {
+    font-size: clamp(18px, 2.2vw, 26px);
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    background: linear-gradient(90deg, #4fc3f7, #b388ff, #4fc3f7);
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: shimmer 6s linear infinite;
+    text-shadow: 0 0 24px rgba(124,77,255,0.25);
+  }
+
+  @keyframes shimmer {
+    0% { background-position: 0% 50%; }
+    100% { background-position: 200% 50%; }
+  }
+
+  /* Адаптация под 15 звёзд */
+  .stars {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+    align-items: center;
+    background: rgba(20, 22, 45, 0.55);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(120, 140, 255, 0.25);
+    border-radius: 16px;
+    padding: 8px 14px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.35), inset 0 0 12px rgba(124,77,255,0.15);
+    max-width: 260px;
+  }
+
+  .star {
+    font-size: 18px;
+    color: rgba(255,255,255,0.15);
+    transition: color 0.4s ease, transform 0.4s ease, text-shadow 0.4s ease;
+  }
+  .star.active {
+    color: #ffd54f;
+    text-shadow: 0 0 10px #ffb300, 0 0 20px #ff8f00;
+    transform: scale(1.15);
+  }
+
+  .restart-btn {
+    background: linear-gradient(135deg, rgba(79,195,247,0.18), rgba(179,136,255,0.18));
+    border: 1px solid rgba(120, 140, 255, 0.4);
+    color: #e8ecff;
+    padding: 10px 18px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+  }
+  .restart-btn:hover {
+    transform: translateY(-2px);
+    background: linear-gradient(135deg, rgba(79,195,247,0.32), rgba(179,136,255,0.32));
+    box-shadow: 0 6px 22px rgba(124,77,255,0.35);
+  }
+  .restart-btn:active { transform: translateY(0); }
+
+  .questions-panel {
+    position: fixed;
+    left: 28px;
+    bottom: 28px;
+    width: 36%;
+    max-width: 540px;
+    min-width: 280px;
+    z-index: 10;
+    background: rgba(18, 20, 42, 0.55);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(120, 140, 255, 0.28);
+    border-radius: 20px;
+    padding: 22px 24px;
+    box-shadow:
+      0 10px 40px rgba(0,0,0,0.45),
+      inset 0 0 20px rgba(124,77,255,0.08);
+    animation: panelIn 0.5s ease;
+  }
+
+  @keyframes panelIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .question-counter {
+    font-size: 12px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #9aa8ff;
+    margin-bottom: 8px;
+  }
+
+  .question-text {
+    font-size: clamp(15px, 1.6vw, 18px);
+    line-height: 1.45;
+    margin-bottom: 18px;
+    color: #f0f3ff;
+    font-weight: 500;
+  }
+
+  .answers {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .answer-btn {
+    background: rgba(30, 34, 65, 0.6);
+    border: 1px solid rgba(120, 140, 255, 0.25);
+    color: #e8ecff;
+    padding: 12px 16px;
+    border-radius: 12px;
+    font-size: 15px;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    font-family: inherit;
+  }
+  .answer-btn:hover:not(:disabled) {
+    background: rgba(79, 195, 247, 0.18);
+    border-color: rgba(79, 195, 247, 0.55);
+    transform: translateX(4px);
+    box-shadow: 0 4px 16px rgba(79,195,247,0.25);
+  }
+  .answer-btn:disabled { cursor: not-allowed; opacity: 0.85; }
+
+  .answer-btn.correct {
+    background: linear-gradient(135deg, rgba(76,175,80,0.45), rgba(56,142,60,0.35));
+    border-color: #66bb6a;
+    box-shadow: 0 0 20px rgba(102,187,106,0.5);
+    color: #fff;
+  }
+  .answer-btn.wrong {
+    background: linear-gradient(135deg, rgba(229,57,53,0.45), rgba(198,40,40,0.35));
+    border-color: #ef5350;
+    box-shadow: 0 0 20px rgba(239,83,80,0.5);
+    color: #fff;
+  }
+
+  .error-message {
+    margin-top: 14px;
+    padding: 10px 14px;
+    background: rgba(229, 57, 53, 0.18);
+    border: 1px solid rgba(239, 83, 80, 0.5);
+    border-radius: 10px;
+    color: #ffcdd2;
+    font-size: 14px;
+    text-align: center;
+    animation: shake 0.4s ease;
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-6px); }
+    75% { transform: translateX(6px); }
+  }
+
+  .final-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(ellipse at center, rgba(124,77,255,0.25) 0%, rgba(5,6,15,0.85) 70%);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  .final-screen.visible { display: flex; animation: fadeIn 0.6s ease; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; } to { opacity: 1; }
+  }
+
+  .final-card {
+    background: rgba(18, 20, 42, 0.7);
+    border: 1px solid rgba(120, 140, 255, 0.4);
+    border-radius: 24px;
+    padding: 48px 56px;
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.6), inset 0 0 30px rgba(124,77,255,0.15);
+    animation: popIn 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes popIn {
+    from { transform: scale(0.7); opacity: 0; }
+    to   { transform: scale(1); opacity: 1; }
+  }
+
+  .final-title {
+    font-size: clamp(36px, 6vw, 64px);
+    font-weight: 800;
+    letter-spacing: 4px;
+    background: linear-gradient(90deg, #ffd54f, #ff8f00, #ffd54f);
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: shimmer 3s linear infinite;
+    margin-bottom: 16px;
+    text-shadow: 0 0 40px rgba(255,179,0,0.3);
+  }
+
+  .final-subtitle {
+    font-size: 18px;
+    color: #c5cae9;
+    margin-bottom: 32px;
+  }
+
+  .play-again-btn {
+    background: linear-gradient(135deg, #4fc3f7, #7c4dff);
+    border: none;
+    color: #fff;
+    padding: 14px 32px;
+    border-radius: 14px;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    cursor: pointer;
+    box-shadow: 0 6px 24px rgba(124,77,255,0.5);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .play-again-btn:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 30px rgba(124,77,255,0.7);
+  }
+
+  .unmute-btn {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 15;
+    background: rgba(18, 20, 42, 0.7);
+    border: 1px solid rgba(120, 140, 255, 0.4);
+    color: #e8ecff;
+    padding: 10px 16px;
+    border-radius: 12px;
+    font-size: 13px;
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    display: none;
+    align-items: center;
+    gap: 8px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+  }
+  .unmute-btn.visible { display: flex; }
+  .unmute-btn:hover {
+    background: rgba(79,195,247,0.25);
+    border-color: rgba(79,195,247,0.6);
+  }
+
+  @media (max-width: 900px) {
+    .questions-panel {
+      width: 44%;
+      left: 16px;
+      bottom: 16px;
+      padding: 18px 20px;
+    }
+    .header { padding: 14px 18px; }
+  }
+
+  @media (max-width: 600px) {
+    .questions-panel {
+      left: 12px;
+      right: 12px;
+      width: auto;
+      bottom: 12px;
+      max-width: none;
+      min-width: 0;
+    }
+    .title { font-size: 16px; letter-spacing: 1px; }
+    .restart-btn { padding: 8px 12px; font-size: 12px; }
+    .final-card { padding: 32px 24px; margin: 0 16px; }
+    .stars { max-width: 180px; gap: 2px; padding: 6px 10px; }
+    .star { font-size: 14px; }
+  }
+</style>
+</head>
+<body>
+
+<video id="bg-video" autoplay playsinline></video>
+<div class="vignette"></div>
+
+<header class="header">
+  <div class="title">QUIZ · CUISINE FRANÇAISE</div>
+  <div class="stars" id="stars">
+    <span class="star" data-index="0">★</span><span class="star" data-index="1">★</span>
+    <span class="star" data-index="2">★</span><span class="star" data-index="3">★</span>
+    <span class="star" data-index="4">★</span><span class="star" data-index="5">★</span>
+    <span class="star" data-index="6">★</span><span class="star" data-index="7">★</span>
+    <span class="star" data-index="8">★</span><span class="star" data-index="9">★</span>
+    <span class="star" data-index="10">★</span><span class="star" data-index="11">★</span>
+    <span class="star" data-index="12">★</span><span class="star" data-index="13">★</span>
+    <span class="star" data-index="14">★</span>
+  </div>
+  <button class="restart-btn" id="restart-btn">⟲ Начать заново</button>
+</header>
+
+<section class="questions-panel" id="questions-panel">
+  <div class="question-counter" id="question-counter">QUESTION 1 / 15</div>
+  <div class="question-text" id="question-text"></div>
+  <div class="answers" id="answers"></div>
+  <div id="error-slot"></div>
+</section>
+
+<div class="final-screen" id="final-screen">
+  <div class="final-card">
+    <div class="final-title">FÉLICITATIONS !</div>
+    <div class="final-subtitle">Vous êtes un vrai connaisseur de la cuisine française 🥖</div>
+    <button class="play-again-btn" id="play-again-btn">Играть снова</button>
+  </div>
+</div>
+
+<button class="unmute-btn" id="unmute-btn">🔊 Включить звук</button>
+
+<script>
+(() => {
+  'use strict';
+
+  const QUESTIONS = [
+    { question: "Quel est le plat traditionnel français préparé avec du bœuf mijoté dans du vin rouge ?", answers: ["Le bœuf bourguignon", "La ratatouille", "La quiche lorraine"], correctIndex: 0 },
+    { question: "Quel fromage est originaire de Normandie ?", answers: ["Le roquefort", "Le camembert", "Le comté"], correctIndex: 1 },
+    { question: "Quel ingrédient principal trouve-t-on dans la ratatouille ?", answers: ["Le chocolat", "Le poisson", "Les légumes"], correctIndex: 2 },
+    { question: "Quelle est la spécialité culinaire de Bretagne ?", answers: ["Les crêpes", "La bouillabaisse", "Le cassoulet"], correctIndex: 0 },
+    { question: "Quel dessert français est préparé avec une pâte feuilletée et de la crème pâtissière ?", answers: ["La mousse au chocolat", "Le mille-feuille", "La tarte Tatin"], correctIndex: 1 },
+    { question: "Dans quelle région française est née la bouillabaisse ?", answers: ["En Bretagne", "En Alsace", "En Provence"], correctIndex: 2 },
+    { question: "Quel plat français est préparé avec des escargots ?", answers: ["Les escargots de Bourgogne", "Le gratin dauphinois", "Le croque-monsieur"], correctIndex: 0 },
+    { question: "Quel est l'ingrédient principal de la quiche lorraine ?", answers: ["Le riz", "Les lardons", "Les pommes de terre"], correctIndex: 1 },
+    { question: "Quel dessert français a la forme d'un petit gâteau rond et coloré, avec une garniture crémeuse ?", answers: ["Le macaron", "Le croissant", "Le pain au chocolat"], correctIndex: 0 },
+    { question: "Quel plat français est traditionnellement préparé pour Noël avec une pâte et une garniture à base de viande ?", answers: ["La salade niçoise", "Le pâté en croûte", "La soupe à l'oignon"], correctIndex: 1 },
+    { question: "Quel fromage français est célèbre pour son odeur très forte ?", answers: ["Le maroilles", "Le chèvre frais", "Le mascarpone"], correctIndex: 0 },
+    { question: "Comment appelle-t-on le pain français long et croustillant ?", answers: ["Le pain complet", "La baguette", "Le pain de mie"], correctIndex: 1 },
+    { question: "Quel dessert est préparé en caramélisant des pommes sous une pâte ?", answers: ["La tarte Tatin", "Le clafoutis", "L'éclair au chocolat"], correctIndex: 0 },
+    { question: "Quel plat traditionnel français est composé de saucisses et de haricots blancs ?", answers: ["Le cassoulet", "Le steak-frites", "Le gratin dauphinois"], correctIndex: 0 },
+    { question: "Quel ingrédient donne sa couleur jaune à la moutarde de Dijon ?", answers: ["Le safran", "Les graines de moutarde", "Le curry"], correctIndex: 1 }
+  ];
+
+  // ПОБЕДА ТОЛЬКО ПОСЛЕ 15 ЗВЁЗД
+  const WIN_STARS = 15;
+
+  const video        = document.getElementById('bg-video');
+  const starsEl      = document.getElementById('stars');
+  const starEls      = Array.from(starsEl.querySelectorAll('.star'));
+  const counterEl    = document.getElementById('question-counter');
+  const questionEl   = document.getElementById('question-text');
+  const answersEl    = document.getElementById('answers');
+  const errorSlot    = document.getElementById('error-slot');
+  const finalScreen  = document.getElementById('final-screen');
+  const restartBtn   = document.getElementById('restart-btn');
+  const playAgainBtn = document.getElementById('play-again-btn');
+  const unmuteBtn    = document.getElementById('unmute-btn');
+
+  let currentIndex   = 0;
+  let stars          = 0;
+  let isLocked       = false;
+  let pendingAction  = null;
+
+  const VIDEOS = {
+    idle:    'privet.mp4',
+    correct: 'ura.mp4',
+    wrong:   'oops.mp4'
+  };
+
+  video.muted = false;
+  video.volume = 1.0;
+
+  function playIdle() {
+    cancelPending();
+    if (video.src.endsWith(VIDEOS.idle) && !video.paused) return;
+    video.src = VIDEOS.idle;
+    video.loop = true;
+    video.muted = false;
+    video.volume = 1.0;
+    tryPlay();
+  }
+
+  function playReaction(type, onEnd) {
+    cancelPending();
+    pendingAction = onEnd || null;
+    video.loop = false;
+    video.muted = false;
+    video.volume = 1.0;
+    video.src = type === 'correct' ? VIDEOS.correct : VIDEOS.wrong;
+    tryPlay();
+  }
+
+  function tryPlay() {
+    const p = video.play();
+    if (p && p.catch) {
+      p.catch(() => {
+        unmuteBtn.classList.add('visible');
+      });
+    }
+  }
+
+  function cancelPending() {
+    pendingAction = null;
+  }
+
+  video.addEventListener('ended', () => {
+    const action = pendingAction;
+    pendingAction = null;
+    if (typeof action === 'function') {
+      action();
+    } else {
+      playIdle();
+    }
+  });
+
+  unmuteBtn.addEventListener('click', () => {
+    video.muted = false;
+    video.volume = 1.0;
+    video.play().then(() => {
+      unmuteBtn.classList.remove('visible');
+    }).catch(() => {});
+  });
+
+  function renderStars() {
+    starEls.forEach((el, i) => {
+      el.classList.toggle('active', i < stars);
+    });
+  }
+
+  function showQuestion(index) {
+    errorSlot.innerHTML = '';
+    answersEl.innerHTML = '';
+    isLocked = false;
+
+    const q = QUESTIONS[index];
+    counterEl.textContent = `QUESTION ${index + 1} / ${QUESTIONS.length}`;
+    questionEl.textContent = q.question;
+
+    q.answers.forEach((text, i) => {
+      const btn = document.createElement('button');
+      btn.className = 'answer-btn';
+      btn.textContent = `${String.fromCharCode(65 + i)}. ${text}`;
+      btn.addEventListener('click', () => handleAnswer(i, btn));
+      answersEl.appendChild(btn);
+    });
+  }
+
+  function unlockInterface() {
+    isLocked = false;
+    errorSlot.innerHTML = '';
+    const btns = answersEl.querySelectorAll('.answer-btn');
+    btns.forEach(b => {
+      b.disabled = false;
+      b.classList.remove('correct', 'wrong');
+    });
+  }
+
+  function handleAnswer(chosenIndex, btn) {
+    if (isLocked) return;
+    const q = QUESTIONS[currentIndex];
+    const isCorrect = chosenIndex === q.correctIndex;
+
+    isLocked = true;
+    const allBtns = answersEl.querySelectorAll('.answer-btn');
+    allBtns.forEach(b => b.disabled = true);
+
+    if (isCorrect) {
+      btn.classList.add('correct');
+      playReaction('correct', () => {
+        stars++;
+        renderStars();
+
+        if (stars >= WIN_STARS) {
+          showFinal();
+        } else {
+          currentIndex++;
+          playIdle();
+          setTimeout(() => {
+            showQuestion(currentIndex);
+          }, 200);
+        }
+      });
+    } else {
+      btn.classList.add('wrong');
+      playReaction('wrong', () => {
+        playIdle();
+        showError();
+        unlockInterface();
+      });
+    }
+  }
+
+  function showError() {
+    const msg = document.createElement('div');
+    msg.className = 'error-message';
+    msg.textContent = 'Упс! Попробуй еще раз !';
+    errorSlot.appendChild(msg);
+  }
+
+  function showFinal() {
+    cancelPending();
+    video.pause();
+    finalScreen.classList.add('visible');
+  }
+
+  function hideFinal() {
+    finalScreen.classList.remove('visible');
+  }
+
+  function restart() {
+    cancelPending();
+    currentIndex = 0;
+    stars = 0;
+    isLocked = false;
+    renderStars();
+
+    video.pause();
+    video.loop = true;
+    video.muted = false;
+    video.volume = 1.0;
+    video.src = VIDEOS.idle;
+    tryPlay();
+
+    errorSlot.innerHTML = '';
+    answersEl.innerHTML = '';
+    hideFinal();
+    showQuestion(0);
+  }
+
+  restartBtn.addEventListener('click', restart);
+  playAgainBtn.addEventListener('click', restart);
+
+  renderStars();
+  playIdle();
+  showQuestion(0);
+
+})();
+</script>
+</body>
+</html>
